@@ -2,7 +2,7 @@
 <html lang="uz">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Nufuz — sketçlar taqdimoti</title>
 <style>
 /* VOICE: the agency's own deck, untouched, brought to life
@@ -11,13 +11,13 @@
    COLOUR and TYPE: exactly the PDF's (Nufuz green, cream, white)
    LAYOUT: 1920x1080 stage scaled to fit, letterbox in slide colour */
 *{box-sizing:border-box;margin:0}
-html,body{height:100%;overflow:hidden;background:#164e42;transition:background-color .7s ease}
+html,body{position:fixed;inset:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;background:#164e42;transition:background-color .7s ease}
 body{font:14px/1.4 system-ui,sans-serif;color:#fff;-webkit-user-select:none;user-select:none;touch-action:pan-y}
+#view{position:fixed;inset:0;overflow:hidden}
 #stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden}
-.slide{position:absolute;inset:0;visibility:hidden;opacity:0}
-.slide.active{visibility:visible;opacity:1;z-index:2;animation:enter .6s ease both}
-@keyframes enter{from{opacity:0}}
-.slide.leaving{visibility:visible;z-index:1;animation:leave .7s cubic-bezier(.6,0,.4,1) forwards}
+.slide{position:absolute;inset:0;display:none;opacity:0}
+.slide.active{display:block;opacity:1;z-index:2}
+.slide.leaving{display:block;opacity:1;z-index:1;animation:leave .7s cubic-bezier(.6,0,.4,1) forwards}
 .slide.leaving.back{animation-name:leaveBack}
 @keyframes leave{to{opacity:0;transform:scale(.96) translateX(-60px);filter:blur(6px)}}
 @keyframes leaveBack{to{opacity:0;transform:scale(.96) translateX(60px);filter:blur(6px)}}
@@ -92,8 +92,8 @@ body.ui #hud{opacity:1}
 #go:hover{transform:scale(1.05)}#go:focus-visible{outline:3px solid #fff;outline-offset:4px}
 #load.ready #go{display:inline-flex}#load.ready #pct{display:none}
 #load small{font-size:13px;opacity:.75}
-#rot{position:fixed;inset:0;z-index:30;display:none;place-items:center;background:#164e42;color:#fff;font-size:17px;text-align:center;padding:30px}
-@media (orientation:portrait) and (max-width:700px){#rot{display:grid}}
+#rot{position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:30;display:none;background:rgba(0,0,0,.6);color:#fff;font-size:13px;padding:8px 14px;border-radius:18px;white-space:nowrap;pointer-events:none}
+@media (orientation:portrait) and (max-width:700px){#rot{display:block}}
 body.idle{cursor:none}
 @media (prefers-reduced-motion:reduce){.slide.active svg *{animation:none!important}.slide.active .ly img{animation:fade .4s both!important}.slide.leaving{animation:fade .3s reverse forwards}}
 </style>
@@ -103,10 +103,10 @@ body.idle{cursor:none}
   <h1>Nufuz — sketçlar taqdimoti</h1>
   <span id="pct">Yuklanmoqda… 0%</span>
   <button id="go">▶&nbsp; Taqdimotni boshlash</button>
-  <small>To'liq ekranda ochiladi · Esc — chiqish</small>
+  <small id="fsnote">To'liq ekranda ochiladi · Esc — chiqish</small>
 </div>
-<div id="rot">↻<br>Taqdimotni ko'rish uchun telefonni yotqizing</div>
-<div id="stage"></div>
+<div id="rot">↻ Kattaroq ko'rish uchun telefonni yotqizing</div>
+<div id="view"><div id="stage"></div></div>
 <div id="bar"></div>
 <div id="hint">→ / Space — keyingi &nbsp;·&nbsp; ← — oldingi &nbsp;·&nbsp; F — to'liq ekran / chiqish</div>
 <div id="hud">
@@ -154,6 +154,7 @@ function go(n, dir) {
   const el = els[n];
   el.classList.remove('active'); void el.offsetWidth; el.classList.add('active');
   cur = n;
+  warm(n + 1);
   document.body.style.backgroundColor = SLIDES[n].bg;
   document.getElementById('count').textContent = `${n + 1} / ${N}`;
   document.getElementById('bar').style.width = `${(n + 1) / N * 100}%`;
@@ -221,6 +222,10 @@ addEventListener('mousemove', () => {
 // preload every layer before starting so animations never wait on the network
 const srcs = [...new Set(SLIDES.flatMap(s => s.layers.map(l => l.src)).filter(Boolean))];
 let ready = false;
+if (!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen)) {
+  document.getElementById('fsnote').textContent = 'Keyingi sahifa uchun ekranni bosing yoki suring';
+  document.getElementById('fs').style.display = 'none';
+}
 let done = 0;
 const pct = document.getElementById('pct');
 function begin() {
@@ -242,8 +247,11 @@ Promise.all(srcs.map(src => new Promise(res => {
   const im = new Image();
   im.onload = im.onerror = () => { done++; pct.textContent = 'Yuklanmoqda… ' + Math.round(done / srcs.length * 100) + '%'; res(); };
   im.src = src;
-  if (im.decode) im.decode().catch(() => {});
 }))).then(start);
+function warm(i) {
+  const s = SLIDES[i]; if (!s) return;
+  s.layers.forEach(l => { if (l.src) { const im = new Image(); im.src = l.src; if (im.decode) im.decode().catch(() => {}); } });
+}
 addEventListener('hashchange', () => {
   const h = parseInt(location.hash.slice(1), 10);
   if (h >= 1 && h <= N && h - 1 !== cur) go(h - 1);
